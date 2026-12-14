@@ -23,6 +23,11 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(set(schema['properties']),set(schema['required']))
         self.assertFalse(schema['additionalProperties'])
         self.assertEqual(set(schema['properties']['vote']['enum']),{'approve','revise','reject','insufficient'})
+    def test_correction_schema_is_restricted_and_isolated(self):
+        self.p.correct([])
+        self.assertEqual(set(self.s.received['format']['properties']['vote']['enum']),{'revise','reject','insufficient'})
+        self.p([])
+        self.assertIn('approve',self.s.received['format']['properties']['vote']['enum'])
     def test_redirect_disabled(self):
         from urllib.error import HTTPError
         self.s.mode='redirect'
