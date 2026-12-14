@@ -54,7 +54,15 @@ jobs:
           python - <<'PY'
           import json, urllib.request
           data=json.load(urllib.request.urlopen('http://127.0.0.1:11434/api/tags',timeout=10))
-          m=next(m for m in data['models'] if m['name']=='qwen2.5:1.5b')
+          print('Installed model identities:',json.dumps([{k:m.get(k) for k in ('name','model','digest')} for m in data['models']]))
+          matches=[m for m in data['models'] if m.get('digest','').startswith('fb90415cde1e')]
+          assert len(matches)==1, 'Expected published Qwen2.5-VL 3B manifest is absent'
+          m=matches[0]
+          name=m.get('name') or m.get('model')
+          assert name in ('qwen2.5vl:3b','qwen2.5vl:3b-q4_K_M','library/qwen2.5vl:3b','library/qwen2.5vl:3b-q4_K_M'), 'Unexpected model name'
+          import os
+          with open(os.environ['GITHUB_ENV'],'a') as out:
+              out.write('VISUAL_MODEL='+name+'\n')
           print('Model digest:',m['digest'])
           assert m['digest'].startswith('fb90415cde1e'), 'Unexpected model manifest'
           PY
@@ -70,7 +78,7 @@ jobs:
           from aicourt.engine import Ollama,verify
           path=os.environ['SYNTHETIC_VIDEO']
           _,frames=sample_frames(path)
-          provider=Ollama('qwen2.5vl:3b',timeout=180)
+          provider=Ollama(os.environ['VISUAL_MODEL'],timeout=180)
           schema={'type':'object','required':['first','second','third'],'additionalProperties':False,
                   'properties':{k:{'type':'string','enum':['red','green','blue','other']} for k in ('first','second','third')}}
           response=provider._request([{'role':'user','content':'Identify the dominant color of each of the three images in their exact order. Use the requested JSON format.','images':[f['image'] for f in frames]}],schema)
@@ -83,7 +91,7 @@ jobs:
                   raw=super()._request(messages,response_format)
                   print('Completed actual visual request',flush=True)
                   return raw
-          report=review(path,Measured('qwen2.5vl:3b',timeout=180),'Describe observable dominant colors in each sampled frame. Do not infer temporal smoothness.')
+          report=review(path,Measured(os.environ['VISUAL_MODEL'],timeout=180),'Describe observable dominant colors in each sampled frame. Do not infer temporal smoothness.')
           for event in report['ledger']:
               if event['payload']['kind']=='visual_call':
                   p=event['payload']
