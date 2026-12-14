@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "aicourt-local"
+version = "0.2.0"
+description = "Local-first evidence-bound multi-agent decision review"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+dependencies = []
+[project.scripts]
+aicourt = "aicourt.__main__:main"
+[tool.setuptools]
+packages = ["aicourt"]
+[tool.setuptools.package-data]
+aicourt = ["roles.json"]
