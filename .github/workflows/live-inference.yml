@@ -56,7 +56,7 @@ jobs:
           data=json.load(urllib.request.urlopen('http://127.0.0.1:11434/api/tags',timeout=10))
           m=next(m for m in data['models'] if m['name']=='qwen2.5:1.5b')
           print('Model digest:',m['digest'])
-          assert m['digest'].startswith('65ec06548149'), 'Unexpected model manifest'
+          assert m['digest']=='65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b', 'Unexpected model manifest'
           PY
       - name: Execute actual independent model requests on synthetic case
         shell: bash
@@ -84,7 +84,7 @@ jobs:
           result=report['result']
           calls=[e['payload'] for e in report['ledger'] if e['payload']['kind']=='call']
           for p in calls:
-              print(json.dumps({k:p[k] for k in ('id','role','phase','result','error') if k in p},ensure_ascii=False))
+              print(json.dumps({k:p[k] for k in ('id','role','phase','result','error','raw') if k in p},ensure_ascii=False))
           print(json.dumps({'status':result['status'],'attempts':provider.n,
                             'valid_initial':sum(p['phase']=='initial' and 'result' in p for p in calls),
                             'valid_total':sum('result' in p for p in calls),'errors':result['errors'],
