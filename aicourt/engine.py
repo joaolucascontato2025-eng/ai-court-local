@@ -17,6 +17,18 @@ def canonical(value):
 def sha(value):
     return hashlib.sha256(canonical(value)).hexdigest()
 
+RESPONSE_FORMAT = {
+    'type': 'object',
+    'additionalProperties': False,
+    'required': ['vote','rationale','citations','blockers','unknowns','corrections'],
+    'properties': {
+        'vote': {'type':'string','enum':['approve','revise','reject','insufficient']},
+        'rationale': {'type':'string'},
+        **{k:{'type':'array','items':{'type':'string'}} for k in
+           ('citations','blockers','unknowns','corrections')}
+    }
+}
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -31,7 +43,7 @@ class Ollama:
 
     def __call__(self, messages):
         data = canonical({'model':self.model, 'messages':messages, 'stream':False,
-                          'format':'json','options':{'temperature':0.25, 'num_predict':1200}})
+                          'format':RESPONSE_FORMAT,'options':{'temperature':0.25, 'num_predict':1200, 'num_ctx':8192}})
         req = Request(f'http://127.0.0.1:{self.port}/api/chat', data=data,
                       headers={'Content-Type':'application/json'}, method='POST')
         with self.opener.open(req, timeout=self.timeout) as res:
