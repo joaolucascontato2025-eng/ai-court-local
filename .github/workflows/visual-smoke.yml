@@ -1,0 +1,96 @@
+name: Visual evidence smoke test
+on:
+  push:
+    branches: ['test/visual-evidence']
+    paths: ['.github/workflows/visual-smoke.yml']
+permissions:
+  contents: read
+concurrency:
+  group: aicourt-visual-smoke
+  cancel-in-progress: true
+jobs:
+  local-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OLLAMA_HOST: '127.0.0.1:11434'
+      OLLAMA_NO_CLOUD: '1'
+      OLLAMA_NUM_PARALLEL: '1'
+      OLLAMA_MAX_LOADED_MODELS: '1'
+      OLLAMA_CONTEXT_LENGTH: '16384'
+      OLLAMA_KEEP_ALIVE: '30m'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned upstream Ollama release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama"
+          curl --proto '=https' --tlsv1.2 -fL --retry 2 --max-time 360 \
+            https://github.com/ollama/ollama/releases/download/v0.40.21/ollama-linux-amd64.tar.zst \
+            -o "$RUNNER_TEMP/ollama.tar.zst"
+          echo "cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b  $RUNNER_TEMP/ollama.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama"
+          echo "$RUNNER_TEMP/ollama/bin" >> "$GITHUB_PATH"
+          echo "OLLAMA_MODELS=$RUNNER_TEMP/ollama-models" >> "$GITHUB_ENV"
+      - name: Start local CPU model server
+        shell: bash
+        run: |
+          set -euo pipefail
+          ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:11434/api/version; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/ollama.log"
+          exit 1
+      - name: Pull and verify public model identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 600 ollama pull qwen2.5vl:3b
+          python - <<'PY'
+          import json, urllib.request
+          data=json.load(urllib.request.urlopen('http://127.0.0.1:11434/api/tags',timeout=10))
+          m=next(m for m in data['models'] if m['name']=='qwen2.5:1.5b')
+          print('Model digest:',m['digest'])
+          assert m['digest'].startswith('fb90415cde1e'), 'Unexpected model manifest'
+          PY
+      - name: Generate public synthetic video and verify actual visual model input
+        shell: bash
+        run: |
+          set -euo pipefail
+          ffmpeg -nostdin -v error -f lavfi -i color=c=red:s=160x120:r=10:d=1 -f lavfi -i color=c=lime:s=160x120:r=10:d=1 -f lavfi -i color=c=blue:s=160x120:r=10:d=1 -filter_complex '[0:v][1:v][2:v]concat=n=3:v=1:a=0' -c:v mpeg4 "$RUNNER_TEMP/colors.mp4"
+          export SYNTHETIC_VIDEO="$RUNNER_TEMP/colors.mp4"
+          python -u - <<'PY'
+          import json,os
+          from aicourt.visual import sample_frames,review
+          from aicourt.engine import Ollama,verify
+          path=os.environ['SYNTHETIC_VIDEO']
+          _,frames=sample_frames(path)
+          provider=Ollama('qwen2.5vl:3b',timeout=180)
+          schema={'type':'object','required':['first','second','third'],'additionalProperties':False,
+                  'properties':{k:{'type':'string','enum':['red','green','blue','other']} for k in ('first','second','third')}}
+          response=provider._request([{'role':'user','content':'Identify the dominant color of each of the three images in their exact order. Use the requested JSON format.','images':[f['image'] for f in frames]}],schema)
+          actual=json.loads(response)
+          print('Visual control:',json.dumps(actual),flush=True)
+          assert actual=={'first':'red','second':'green','third':'blue'}, 'Model did not identify the controlled visual sequence'
+          class Measured(Ollama):
+              def _request(self,messages,response_format):
+                  print('Starting actual visual request',flush=True)
+                  raw=super()._request(messages,response_format)
+                  print('Completed actual visual request',flush=True)
+                  return raw
+          report=review(path,Measured('qwen2.5vl:3b',timeout=180),'Describe observable dominant colors in each sampled frame. Do not infer temporal smoothness.')
+          for event in report['ledger']:
+              if event['payload']['kind']=='visual_call':
+                  p=event['payload']
+                  print(json.dumps({k:p[k] for k in ('id','role','image_sha256','result','error') if k in p}))
+          result=report['result']
+          print(json.dumps({'valid_reviewers':result['valid_reviewers'],'errors':result['errors'],'status':result['status'],'ledger_consistent':verify(report['ledger'])}))
+          assert verify(report['ledger'])
+          assert result['valid_reviewers']==15 and not result['errors']
+          assert result['status']=='BLOCKED'
+          PY
