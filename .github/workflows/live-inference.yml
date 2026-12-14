@@ -69,11 +69,11 @@ jobs:
               def __init__(self):
                   super().__init__('qwen2.5:1.5b',timeout=120)
                   self.n=0
-              def __call__(self,messages):
+              def _request(self,messages,response_format):
                   self.n+=1
                   t=time.monotonic()
                   print('Starting model request',self.n,flush=True)
-                  raw=super().__call__(messages)
+                  raw=super()._request(messages,response_format)
                   print('Completed model request',self.n,'seconds',round(time.monotonic()-t,2),flush=True)
                   return raw
           case={'question':'Should a prototype add an optional cache? Review the public synthetic evidence. An experiment may be proposed, but do not claim proven benefits.',
