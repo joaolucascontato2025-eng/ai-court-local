@@ -16,6 +16,18 @@ class TransportTests(unittest.TestCase):
     def tearDown(self):self.s.shutdown();self.s.server_close();self.thread.join()
     def test_request_contract(self):
         m=[{'role':'user','content':'test'}];self.assertEqual(self.p(m),'{"test":true}');self.assertEqual(self.s.received['messages'],m);self.assertEqual(self.s.received['model'],'test-model');self.assertFalse(self.s.received['stream'])
+    def test_structured_response_contract(self):
+        self.p([])
+        schema=self.s.received['format']
+        self.assertEqual(set(schema['required']),{'vote','rationale','citations','blockers','unknowns','corrections'})
+        self.assertEqual(set(schema['properties']),set(schema['required']))
+        self.assertFalse(schema['additionalProperties'])
+        self.assertEqual(set(schema['properties']['vote']['enum']),{'approve','revise','reject','insufficient'})
+    def test_correction_schema_is_restricted_and_isolated(self):
+        self.p.correct([])
+        self.assertEqual(set(self.s.received['format']['properties']['vote']['enum']),{'revise','reject','insufficient'})
+        self.p([])
+        self.assertIn('approve',self.s.received['format']['properties']['vote']['enum'])
     def test_redirect_disabled(self):
         from urllib.error import HTTPError
         self.s.mode='redirect'
