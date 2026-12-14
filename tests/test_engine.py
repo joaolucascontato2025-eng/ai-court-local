@@ -34,6 +34,26 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):parse(answer(blockers=['bad']),{'E1'})
     def test_approve_unknown(self):
         with self.assertRaises(ValueError):parse(answer(unknowns=['bad']),{'E1'})
+    def test_unsupported_approval_retried_and_preserved(self):
+        p=Stub(lambda i,m:answer(unknowns=['missing benchmark']) if i==1 else answer(vote='revise',unknowns=['missing benchmark']) if i==2 else answer())
+        d=Council(p).run(CASE)
+        self.assertEqual(len(p.calls),33)
+        self.assertEqual(d['result']['calls'],32)
+        self.assertEqual(d['result']['status'],'BLOCKED')
+        self.assertEqual(d['result']['errors'],[])
+        self.assertEqual(len(d['result']['policy_rejections']),1)
+        event=d['ledger'][1]['payload']
+        self.assertEqual(json.loads(event['retry']['rejected_raw'])['vote'],'approve')
+        self.assertEqual(event['result']['vote'],'revise')
+        self.assertNotEqual(event['id'],event['retry']['id'])
+        self.assertTrue(verify(d['ledger']))
+    def test_retry_cannot_approve(self):
+        p=Stub(lambda i,m:answer(unknowns=['missing']) if i==1 else answer())
+        d=Council(p).run(CASE)
+        self.assertEqual(d['result']['status'],'BLOCKED')
+        self.assertTrue(d['result']['errors'])
+        self.assertEqual(len(p.calls),16)
+        self.assertIsNone(d['result']['initial']['judge'])
     def test_duplicate_keys(self):
         with self.assertRaises(ValueError):parse('{"vote":"reject","vote":"approve"}',{'E1'})
     def test_invalid_vote(self):
