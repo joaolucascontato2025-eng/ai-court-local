@@ -17,7 +17,7 @@ jobs:
       OLLAMA_NO_CLOUD: '1'
       OLLAMA_NUM_PARALLEL: '1'
       OLLAMA_MAX_LOADED_MODELS: '1'
-      OLLAMA_CONTEXT_LENGTH: '8192'
+      OLLAMA_CONTEXT_LENGTH: '16384'
       OLLAMA_KEEP_ALIVE: '30m'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -84,12 +84,15 @@ jobs:
           result=report['result']
           calls=[e['payload'] for e in report['ledger'] if e['payload']['kind']=='call']
           for p in calls:
-              print(json.dumps({k:p[k] for k in ('id','role','phase','result','error','raw') if k in p},ensure_ascii=False))
+              print(json.dumps({k:p[k] for k in ('id','role','phase','result','error','raw','retry') if k in p},ensure_ascii=False))
           print(json.dumps({'status':result['status'],'attempts':provider.n,
                             'valid_initial':sum(p['phase']=='initial' and 'result' in p for p in calls),
                             'valid_total':sum('result' in p for p in calls),'errors':result['errors'],
+                            'policy_rejections':result['policy_rejections'],
                             'ledger_consistent':verify(report['ledger']),'head':report['head']},ensure_ascii=False))
           assert verify(report['ledger'])
           assert len({p['id'] for p in calls})==len(calls)
+          assert provider.n==len(calls)+sum('retry' in p for p in calls)
+          assert result['status']=='BLOCKED', 'Missing evidence case must never be approved'
           assert len(calls)==32 and not result['errors'], 'Live end-to-end smoke test not complete; inspect the actual responses'
           PY
