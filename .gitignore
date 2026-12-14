@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# AI Court local reports (may contain confidential evidence)
+.env.*
+review.json
+reports/
+media-case.json
+media-review.json

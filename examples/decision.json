@@ -1,0 +1,1 @@
+{"question":"Should a small open-source library add an optional cache? Evaluate the evidence and propose a minimal experiment.","evidence":[{"id":"E1","text":"Synthetic example: 80 repeated reads in a controlled benchmark took 800 ms without a cache."},{"id":"E2","text":"Synthetic example: no measurement of memory cost or stale data risk is available."}]}
