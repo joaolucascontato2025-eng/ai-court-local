@@ -4,7 +4,7 @@
 
 An experimental, local-first developer tool for examining design decisions, proposals, and project risks. The aim is not to manufacture agreement: it is to make uncertainty, disagreement and missing evidence explicit.
 
-**Status: v0.2.0 prototype.** Engine and loopback transport tested against test doubles. No live model benchmark, adoption metric, or security certification is claimed. No paid API, Python runtime dependencies, or telemetry in this code. Ollama and a locally available compatible model are required for actual inference; model licenses and compute costs are separate.
+**Status: v0.2.0 prototype.** Text orchestration completed one public synthetic case with 32 valid real model responses ([run](https://github.com/joaolucascontato2025-eng/ai-court-local/actions/runs/49380171461)). This is not a benchmark of general reasoning quality. No adoption metric or security certification is claimed. No paid API, Python runtime dependencies, or telemetry in this code. Ollama and a locally available compatible model are required for actual inference; model licenses and compute costs are separate.
 
 ## Quick start
 
@@ -36,7 +36,7 @@ flowchart TD
     J --> L
 ```
 
-A successful round uses 32 separate stateless requests. The first 15 cannot see other responses through the supplied prompt. The review phase sends two other opinions per reviewer under randomly assigned aliases; opinion text may disclose a specialty. The auditor and judge receive the full record. The engine requires unanimity in all phases, does not average away objections, and blocks on failures. No automatic retries or self-modification. A shared model can still have correlated biases.
+A successful round uses 32 separate stateless requests. The first 15 cannot see other responses through the supplied prompt. The review phase sends two other opinions per reviewer under randomly assigned aliases; opinion text may disclose a specialty. The auditor and judge receive the full record. The engine requires unanimity in all phases, does not average away objections, and blocks on failures. An invalid approval can trigger one restricted non-approval correction; original responses remain recorded and the release gate stays blocked. No self-modification. A shared model can still have correlated biases.
 
 ## Evidence and output
 
@@ -60,3 +60,13 @@ Intake measures the file digest, codec, resolution, average FPS, reported decode
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and [ROADMAP.md](ROADMAP.md). Reproducible failures, licensed review cases, and real benchmarks are welcome. Do not manufacture adoption metrics.
 
 Inspired by the review pattern of [LLM Council](https://github.com/karpathy/llm-council), with an independently written standard-library engine. No affiliation with OpenAI, Anthropic or Ollama. MIT licensed.
+
+## Experimental combined video review
+
+Requires FFmpeg 6.1 or newer (including FFprobe), a local Ollama server, and installed compatible text and vision models. For example, with these models installed:
+
+```sh
+python -m aicourt.review_video clip.mp4 --question "Review this advertisement" --text-model qwen2.5:1.5b --visual-model qwen2.5vl:3b --out video-report.json
+```
+
+This command collects exact decoded-frame hashes and presentation-time gaps, runs 15 sampled-image reviews, then submits textual evidence excerpts to the council. Reports contain local private evidence; do not upload them to public repositories. The output is always BLOCKED for release. Exact frame changes and sparse images do not establish motion quality, audio quality or commercial effectiveness. The combined command is experimental pending end-to-end validation.
