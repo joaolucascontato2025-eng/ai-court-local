@@ -1,0 +1,26 @@
+name: Temporal and combined review tests
+on:
+  push:
+    branches: ['feat/temporal-review']
+    paths: ['.github/workflows/temporal-tests.yml','aicourt/temporal.py','aicourt/review_video.py','tests/test_temporal.py','tests/test_review_video.py']
+  pull_request:
+    branches: ['test/visual-evidence']
+    paths: ['aicourt/temporal.py','aicourt/review_video.py','tests/test_temporal.py','tests/test_review_video.py']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install and verify FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+          ffprobe -version
+      - name: Run full suite including video tests
+        run: python -m unittest discover -s tests -v
